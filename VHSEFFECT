@@ -1,0 +1,217 @@
+-- Desativar o chat localmente
+local ChatService = game:GetService("TextChatService")
+local PlayerGui = game.Players.LocalPlayer:WaitForChild("PlayerGui")
+pcall(function()
+    for _, ui in ipairs(PlayerGui:GetChildren()) do
+        if ui:IsA("ScreenGui") and ui.Name:lower():find("chat") then
+            ui:Destroy()
+        end
+    end
+end)
+pcall(function()
+    local chatFrame = PlayerGui:FindFirstChild("Chat")
+    if chatFrame then chatFrame:Destroy() end
+end)
+pcall(function()
+    if ChatService:IsDescendantOf(game) then
+        ChatService.ChatInputBarConfiguration.TargetTextChannel = nil
+        ChatService.ChatInputBarConfiguration.Enabled = false
+    end
+end)
+
+-- Escuridão
+local Lighting = game:GetService("Lighting")
+Lighting.TimeOfDay = "00:00:00"
+Lighting.Brightness = 0
+Lighting.FogEnd = 10
+Lighting.FogColor = Color3.new(0, 0, 0)
+Lighting.Ambient = Color3.new(0, 0, 0)
+Lighting.OutdoorAmbient = Color3.new(0, 0, 0)
+
+-- Jogador
+local player = game.Players.LocalPlayer
+local char = player.Character or player.CharacterAdded:Wait()
+local humanoidRoot = char:WaitForChild("HumanoidRootPart")
+
+-- Invisibilidade do jogador
+for _, part in pairs(char:GetDescendants()) do
+    if part:IsA("BasePart") or part:IsA("Decal") then
+        part.Transparency = 1
+    end
+end
+
+-- Som do efeito
+local sound = Instance.new("Sound")
+sound.SoundId = "rbxassetid://9071932234"
+sound.Looped = true
+sound.Volume = 0.5
+sound.Parent = game.Workspace
+
+-- Lanterna
+local flashlight = Instance.new("PointLight")
+flashlight.Brightness = 2
+flashlight.Range = 16
+flashlight.Color = Color3.new(1, 1, 1)
+flashlight.Enabled = false
+flashlight.Parent = char:WaitForChild("Head")
+
+local function toggleFlashlight()
+    flashlight.Enabled = not flashlight.Enabled
+end
+
+-- PC - Tecla F
+local UIS = game:GetService("UserInputService")
+UIS.InputBegan:Connect(function(input)
+    if input.KeyCode == Enum.KeyCode.F then
+        toggleFlashlight()
+    end
+end)
+
+-- Mobile - Botão
+local screenGui = Instance.new("ScreenGui")
+screenGui.Name = "FlashlightGUI"
+screenGui.ResetOnSpawn = false
+screenGui.Parent = player:WaitForChild("PlayerGui")
+
+local button = Instance.new("TextButton")
+button.Size = UDim2.new(0, 100, 0, 50)
+button.Position = UDim2.new(1, -110, 1, -60)
+button.BackgroundColor3 = Color3.new(0.1, 0.1, 0.1)
+button.TextColor3 = Color3.new(1, 1, 1)
+button.Text = "Lanterna"
+button.Font = Enum.Font.GothamBold
+button.TextSize = 18
+button.Parent = screenGui
+
+button.MouseButton1Click:Connect(toggleFlashlight)
+
+-- Criar monstro
+local monster = Instance.new("Part")
+monster.Shape = Enum.PartType.Ball
+monster.Size = Vector3.new(4,4,4)
+monster.Anchored = false
+monster.CanCollide = false
+monster.Material = Enum.Material.Neon
+monster.Color = Color3.new(0, 0, 0)
+monster.Name = "DarkOrb"
+monster.Parent = workspace
+
+-- Física
+local BodyGyro = Instance.new("BodyGyro", monster)
+BodyGyro.MaxTorque = Vector3.new(1e9, 1e9, 1e9)
+BodyGyro.P = 1e5
+
+local BodyVelocity = Instance.new("BodyVelocity", monster)
+BodyVelocity.MaxForce = Vector3.new(1e9, 1e9, 1e9)
+BodyVelocity.Velocity = Vector3.zero
+
+-- Posição inicial: 70 studs de distância
+local spawnOffset = Vector3.new(0, 10, -70)
+monster.Position = humanoidRoot.Position + spawnOffset
+
+-- Perseguir jogador
+game:GetService("RunService").Heartbeat:Connect(function()
+    if char and char:FindFirstChild("HumanoidRootPart") then
+        local targetPos = humanoidRoot.Position + Vector3.new(0, 3, 0)
+        local direction = (targetPos - monster.Position).Unit
+        BodyVelocity.Velocity = direction * 10
+    end
+end)
+
+-- Congelar o jogador
+local function freezePlayer()
+    local humanoid = char:FindFirstChildOfClass("Humanoid")
+    if humanoid then
+        humanoid.PlatformStand = true  -- Congelar o jogador
+        humanoid.WalkSpeed = 0  -- Impedir movimento
+        -- Desabilitar a câmera
+        local playerCamera = game.Workspace.CurrentCamera
+        playerCamera.CameraSubject = nil
+        playerCamera.CameraType = Enum.CameraType.Scriptable
+    end
+end
+
+-- Função para distorcer a cor e as aparências dos outros jogadores
+local function distortPlayers()
+    for _, otherPlayer in ipairs(game.Players:GetChildren()) do
+        if otherPlayer.Character and otherPlayer ~= player then
+            local otherChar = otherPlayer.Character
+            -- Tornar todos visíveis e distorcer
+            for _, part in pairs(otherChar:GetDescendants()) do
+                if part:IsA("BasePart") then
+                    part.Transparency = 0
+                    part.Color = Color3.fromRGB(255, 0, 0)  -- Cor vermelha
+                    part.Material = Enum.Material.SmoothPlastic
+                    -- Extremamente esticar a cabeça e braços
+                    if part.Name == "Head" or part.Name == "LeftUpperArm" or part.Name == "RightUpperArm" then
+                        part.Size = part.Size + Vector3.new(0, 100, 0)  -- Esticar muito
+                    end
+                end
+            end
+        end
+    end
+end
+
+-- Função para aplicar o efeito de cor saturada e distorção
+local function applyRedEffect()
+    -- Congelar o jogador
+    freezePlayer()
+
+    -- Tornar o jogador totalmente vermelho saturado
+    for _, part in pairs(char:GetDescendants()) do
+        if part:IsA("BasePart") then
+            part.Color = Color3.fromRGB(255, 0, 0)
+            part.Size = part.Size * math.random(1.5, 2.5)
+        end
+    end
+
+    -- Tornar todos os outros jogadores vermelhos e distorcidos
+    distortPlayers()
+
+    -- Exibir a tela com uma saturação exagerada
+    local redOverlay = Instance.new("Frame")
+    redOverlay.Size = UDim2.new(1, 0, 1, 0)
+    redOverlay.BackgroundColor3 = Color3.fromRGB(255, 0, 0)
+    redOverlay.BackgroundTransparency = 0.5
+    redOverlay.ZIndex = 10
+    redOverlay.Parent = player.PlayerGui
+
+    -- Som distorcido
+    local distortedSound = Instance.new("Sound")
+    distortedSound.SoundId = "rbxassetid://9071932234"
+    distortedSound.Looped = true
+    distortedSound.Volume = 0.5
+    distortedSound.Playing = true
+    distortedSound.Parent = game.Workspace
+
+    -- Modificar a iluminação para tons de vermelho
+    Lighting.Brightness = 2
+    Lighting.Ambient = Color3.fromRGB(255, 0, 0)
+    Lighting.OutdoorAmbient = Color3.fromRGB(255, 0, 0)
+    Lighting.FogColor = Color3.fromRGB(255, 0, 0)
+    Lighting.FogEnd = 100
+
+    -- Aguardar 3 segundos para distorcer e expulsar
+    wait(3)
+
+    -- Expulsar o jogador com erro 264
+    player:Kick("A mesma conta iniciou uma experiência em um dispositivo diferente. (Erro: 264)")
+end
+
+-- Quando o monstro tocar o jogador, ele desaparecerá, ficará congelado e o efeito de saturação exagerada aparecerá
+monster.Touched:Connect(function(hit)
+    if hit and hit:IsDescendantOf(char) then
+        monster:Destroy()  -- O monstro desaparece
+        applyRedEffect()  -- Aplicar efeito no jogador
+    end
+end)
+
+-- Notificação inicial
+local StarterGui = game:GetService("StarterGui")
+pcall(function()
+    StarterGui:SetCore("SendNotification", {
+        Title = "Modo Escuro Ativado",
+        Text = "Use [F] ou o botão para ativar a lanterna!",
+        Duration = 5
+    })
+end)
